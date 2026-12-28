@@ -1,0 +1,41 @@
+{
+  "name": "ashzone",
+  "version": "4.3.0",
+  "private": true,
+  "description": "灰域拾荒 · ASHEN ZONE — 单文件像素搜打撤（《逃离塔科夫》风格 UI / 商人 / 任务 / 天气 / 枪械）",
+  "scripts": {
+    "test": "node test/run_current.js",
+    "test:core": "node test/v4_core.js",
+    "test:flow": "node test/flow.js",
+    "test:search": "node test/v4_search.js",
+    "test:dnd": "node test/v4_dnd.js",
+    "test:v42": "node test/v42.js",
+    "test:quick": "node test/v4_quick.js",
+    "test:shelter": "node test/shelter.js",
+    "test:iso": "node test/iso_input.js",
+    "test:settings": "node test/settings.js",
+    "test:weather": "node test/weather.js",
+    "test:guns": "node test/guns.js",
+    "test:infinite": "node test/infinite.js",
+    "test:combat": "node test/combat.js",
+    "test:loot_equip": "node test/loot_equip.js",
+    "test:char_pack": "node test/char_pack.js",
+    "test:collider": "node test/collider.js",
+    "test:aim": "node test/aim.js",
+    "test:mobile": "node test/mobile.js",
+    "test:tutorial": "node test/tutorial.js",
+    "test:ui": "node test/ui.js",
+    "test:stash": "node test/stash.js",
+    "test:camp": "node test/camp.js",
+    "test:camp_hub": "node test/camp_hub.js",
+    "test:tark_menu": "node test/tark_menu.js",
+    "test:tark_screens": "node test/tark_screens.js",
+    "test:v4_flow": "node test/v4_flow.js",
+    "test:squads": "node test/squads.js",
+    "test:shelter_storage": "node test/shelter_storage.js",
+    "test:search_los": "node test/search_los.js"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.19.0"
+  }
+}

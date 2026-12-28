@@ -1,0 +1,42 @@
+// v4.3 现行规则 · 无限物资（作者模式）：开关只给 owner、换弹不耗备弹、护甲不掉、阵亡不掉装备、消耗品不减
+const { launch, open, T, sleep } = require('./_cur');
+(async () => {
+  const browser = await launch();
+  const t = T(browser);
+  const page = await open(browser);
+  const g = f => page.evaluate(f);
+  let r = await g(() => ({ owner: __ASH.meta.owner, inf: __ASH.infOn(), unlim: __ASH.meta.unlimited }));
+  t.ok(r.inf === false, '普通玩家 infOn() === false', r);
+  await g(() => { __ASH.meta.tutDone = true; __ASH.grantStarter(); __ASH.saveMeta(); __ASH.showCharScreen(); }); await sleep(400);
+  r = await g(() => getComputedStyle(document.querySelector('#chInf')).display);
+  t.ok(r === 'none', '普通玩家角色页看不到无限物资按钮', r);
+  r = await g(() => { __ASH.meta.owner = true; __ASH.meta.unlimited = true; __ASH.saveMeta(); __ASH.showCharScreen(); return { inf: __ASH.infOn(), disp: getComputedStyle(document.querySelector('#chInf')).display, txt: document.querySelector('#chInf').textContent.trim() }; }); await sleep(300);
+  t.ok(r.inf === true && r.disp !== 'none' && /无限物资 · 开/.test(r.txt), 'owner=true 且 unlimited=true → 按钮显示「无限物资 · 开」且 infOn() 为真', r);
+  await page.click('#chInf'); await sleep(300);
+  r = await g(() => ({ inf: __ASH.infOn(), unlim: __ASH.meta.unlimited, txt: document.querySelector('#chInf').textContent.trim() }));
+  t.ok(r.inf === false && r.unlim === false && /无限物资 · 关/.test(r.txt), '再点一次关闭（unlimited=false → infOn() 假，按钮文案「关」）', r);
+  await page.click('#chInf'); await sleep(300);
+  r = await g(() => ({ inf: __ASH.infOn(), unlim: __ASH.meta.unlimited, txt: document.querySelector('#chInf').textContent.trim() }));
+  t.ok(r.inf === true && r.unlim === true, '再点打开（回到无限物资）', r);
+  await g(() => { __ASH.bindAdd('bandage'); __ASH.deployRaid(); }); await sleep(800);
+  r = await g(() => { const p = __ASH.player(); return { mode: __ASH.mode, armor: p.armor, res: String(__ASH.ammoReserve(p, '9x18')), carry: __ASH.carrAll(p).map(i => i.id + '×' + (i.count || 1)) }; });
+  t.ok(r.mode === 'play', '无限物资下照常出击', r.mode);
+  t.ok(r.res === 'Infinity', '备弹返回 Infinity（换弹不消耗）', r.res);
+  const a0 = r.armor;
+  await g(() => __ASH.hurtPlayer(30));
+  r = await g(() => { const p = __ASH.player(); return { armor: p.armor, hp: p.hp }; });
+  t.ok(Math.abs(r.armor - a0) < 0.001, '无限物资：护甲耐久不消耗', { before: a0, after: r.armor });
+  t.ok(r.hp < 100 && r.hp > 70, '血量仍按护甲吸收后的数值扣', r.hp);
+  r = await g(() => { const p = __ASH.player(); const it = __ASH.carrAll(p).find(i => i.id === 'bandage'); p.hp = 40; const c0 = it ? it.count : -1; __ASH.applyConsumable(p, it); return { hp: p.hp, c0, c1: it ? it.count : -2, exists: !!it }; });
+  t.ok(r.exists && r.hp > 40, '无限物资：用绷带能回血', r);
+  t.ok(r.c1 === r.c0, '无限物资：消耗品数量不减少', r);
+  r = await g(() => { const p = __ASH.player(), w = p.weapons[p.active]; return { mag: w.mag, defMag: w.def.mag }; });
+  if (r.mag < r.defMag) { await page.keyboard.press('KeyR'); await sleep(2000); }
+  r = await g(() => { const p = __ASH.player(), w = p.weapons[p.active]; return { mag: w.mag, defMag: w.def.mag, res: String(__ASH.ammoReserve(p, w.def.ammo)) }; });
+  t.ok(r.mag === r.defMag && r.res === 'Infinity', '无限物资：换弹后弹匣回满且备弹仍是 ∞', r);
+  await g(() => __ASH.endRaid('dead')); await sleep(400);
+  r = await g(() => ({ mode: __ASH.mode, eq: Object.keys(__ASH.meta.inv.equip).filter(k => __ASH.meta.inv.equip[k]).map(k => k + ':' + __ASH.meta.inv.equip[k].id), sub: document.querySelector('#resultSub').textContent.trim() }));
+  t.ok(r.mode === 'result' && r.eq.length >= 5, '无限物资：阵亡不掉装备', r);
+  t.ok(/无限物资/.test(r.sub), '阵亡结算说明写明「无限物资模式：装备与随身物品没有掉落」', r.sub);
+  await t.end([page]);
+})().catch(e => { console.error('FATAL', e); process.exit(1); });

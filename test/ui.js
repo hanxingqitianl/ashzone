@@ -1,0 +1,37 @@
+// v4.3 现行规则 · 界面：主界面 / 角色页 / 交易页 / 任务页 的主要元素都在，且不横向溢出
+const { launch, open, T, sleep, SHOTS } = require('./_cur');
+(async () => {
+  const browser = await launch();
+  const t = T(browser);
+  const page = await open(browser);
+  const g = f => page.evaluate(f);
+  let r = await g(() => { const q = document.querySelector.bind(document); const vis = s => { const e = q(s); if (!e) return false; const b = e.getBoundingClientRect(); const c = getComputedStyle(e); return c.display !== 'none' && c.visibility !== 'hidden' && b.width > 0 && b.height > 0; }; const btn = ['#btnStart', '#btnChar', '#btnTradeM', '#btnShelter', '#btnExit']; return { mode: __ASH.mode, when: q('#titleWhen').textContent.trim(), btns: btn.map(s => ({ s, ok: vis(s), txt: q(s).textContent.trim() })), sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+  t.ok(r.mode === 'title', '主界面 title', r.mode);
+  t.ok(r.btns.every(b => b.ok), '主界面 5 个入口按钮可见', r.btns);
+  t.ok(/灰域\s*\d{2}:\d{2}\s*·\s*\S+/.test(r.when), '标题栏显示「灰域 hh:mm · 天气」', r.when);
+  t.ok(r.sw <= r.iw + 1, '1440×810 主界面无横向溢出', { sw: r.sw, iw: r.iw });
+  await page.screenshot({ path: SHOTS + '/ui_v43_title.png' });
+  await g(() => { __ASH.meta.tutDone = true; __ASH.grantStarter(); __ASH.saveMeta(); __ASH.showCharScreen(); }); await sleep(450);
+  r = await g(() => { const q = document.querySelector.bind(document); const cell = s => { const e = q(s); return e ? { ok: e.getBoundingClientRect().width > 0, t: e.textContent.trim().slice(0, 12) } : { ok: false }; }; const slots = ['#ceW1', '#ceW2', '#ceSidearm', '#ceMelee', '#ceHelmet', '#ceMask', '#ceArmor', '#ceRigSlot', '#ceBpSlot', '#cePocket']; const grid = q('#chStashGrid'); const hot = q('#chHotbar'); return { mode: __ASH.mode, vis: !q('#screenChar').classList.contains('hidden'), slots: slots.map(s => ({ s, ok: cell(s).ok })), cells: grid ? grid.children.length : -1, hot: hot ? hot.children.length : -1, money: q('#chMoney').textContent.trim(), stats: q('#chStats').textContent.trim().slice(0, 40), sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+  t.ok(r.mode === 'char' && r.vis, '角色页能打开', r.mode);
+  t.ok(r.slots.every(s => s.ok), '角色页 10 个装备槽都可见', r.slots.filter(s => !s.ok));
+  t.ok(r.cells >= 100, '仓库网格渲染出格子（14×12）', r.cells);
+  t.ok(r.hot >= 8, '快捷栏渲染出 8–10 格', r.hot);
+  t.ok(/\d/.test(r.money), '角色页显示资金', r.money);
+  t.ok(r.sw <= r.iw + 1, '角色页无横向溢出', { sw: r.sw, iw: r.iw });
+  await page.screenshot({ path: SHOTS + '/ui_v43_char.png' });
+  await g(() => __ASH.showTradeScreen('prapor')); await sleep(450);
+  r = await g(() => { const q = document.querySelector.bind(document); return { mode: __ASH.mode, vis: !q('#screenTrade').classList.contains('hidden'), rail: q('#tradeRail').children.length, list: q('#tradeList').children.length, money: q('#tradeMoney').textContent.trim(), sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+  t.ok(r.mode === 'trade' && r.vis, '交易页能打开', r.mode);
+  t.ok(r.rail >= 5, '交易页左侧 5 个商人都在', r.rail);
+  t.ok(r.list > 0, '交易页商品列表有内容', r.list);
+  t.ok(r.sw <= r.iw + 1, '交易页无横向溢出', { sw: r.sw, iw: r.iw });
+  await page.screenshot({ path: SHOTS + '/ui_v43_trade.png' });
+  await g(() => __ASH.showQuestScreen()); await sleep(450);
+  r = await g(() => { const q = document.querySelector.bind(document); return { mode: __ASH.mode, vis: !q('#screenQuests').classList.contains('hidden'), list: q('#questList').children.length, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+  t.ok(r.mode === 'quests' && r.vis, '任务页能打开', r.mode);
+  t.ok(r.list >= 5, '任务列表有若干任务', r.list);
+  t.ok(r.sw <= r.iw + 1, '任务页无横向溢出', { sw: r.sw, iw: r.iw });
+  await page.screenshot({ path: SHOTS + '/ui_v43_quests.png' });
+  await t.end([page]);
+})().catch(e => { console.error('FATAL', e); process.exit(1); });

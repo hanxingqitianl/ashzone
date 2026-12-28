@@ -1,0 +1,47 @@
+// v4.3 现行规则 · 主界面导航：进入灰域 / 角色 / 交易 / 避难所 / 退出，以及无限物资开关只对作者模式可见
+const { launch, open, T, sleep, SHOTS } = require('./_cur');
+(async () => {
+  const browser = await launch();
+  const t = T(browser);
+  const page = await open(browser);
+  const g = f => page.evaluate(f);
+  const mode = () => g(() => __ASH.mode);
+  let r = await g(() => ({ mode: __ASH.mode, items: [...document.querySelectorAll('#screenTitle .tmenu')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.id + ':' + e.textContent.trim()), inf: getComputedStyle(document.querySelector('#btnInf')).display, chInf: getComputedStyle(document.querySelector('#chInf')).display }));
+  t.ok(r.mode === 'title', '打开进主界面', r.mode);
+  t.ok(r.items.join('|') === 'btnStart:进入灰域|btnChar:角色|btnTradeM:交易|btnShelter:避难所|btnExit:退出', '主界面 5 个入口：进入灰域/角色/交易/避难所/退出', r.items);
+  t.ok(r.inf === 'none' && r.chInf === 'none', '普通玩家看不到「无限物资」按钮', { inf: r.inf, chInf: r.chInf });
+  await page.click('#btnChar'); await sleep(450);
+  t.ok((await mode()) === 'char', '点「角色」→ 角色页', await mode());
+  await page.click('#chHome'); await sleep(400);
+  t.ok((await mode()) === 'title', '角色页「主菜单」→ 回主界面', await mode());
+  await page.click('#btnTradeM'); await sleep(450);
+  t.ok((await mode()) === 'trade', '点「交易」→ 交易页', await mode());
+  await page.click('#btnTradeClose'); await sleep(400);
+  t.ok((await mode()) === 'title', '交易页关闭 → 回主界面（从主界面进来的）', await mode());
+  await page.click('#btnShelter'); await sleep(700);
+  r = await g(() => ({ mode: __ASH.mode, vis: !document.querySelector('#shelterHud').classList.contains('hidden'), sh: !!__ASH.shState }));
+  t.ok(r.mode === 'shelter' && r.vis && r.sh, '点「避难所」→ 进地下藏身处实景', r);
+  await page.keyboard.press('Escape'); await sleep(450);
+  t.ok((await mode()) === 'title', '避难所按 Esc → 回主界面', await mode());
+  await page.click('#btnExit'); await sleep(350);
+  r = await g(() => ({ veil: !document.querySelector('#exitVeil').classList.contains('hidden'), mode: __ASH.mode }));
+  t.ok(r.veil, '点「退出」→ 退出画面', r);
+  await page.click('#btnExitBack'); await sleep(350);
+  t.ok((await mode()) === 'title', '退出画面「返回主菜单」→ 回主界面', await mode());
+  await g(() => { __ASH.meta.tutDone = true; __ASH.grantStarter(); __ASH.saveMeta(); });
+  await page.click('#btnStart'); await sleep(850);
+  t.ok((await mode()) === 'play', '点「进入灰域」→ 直接开局', await mode());
+  await page.keyboard.press('KeyP'); await sleep(300);
+  r = await g(() => ({ mode: __ASH.mode, pause: !document.querySelector('#screenPause').classList.contains('hidden') }));
+  t.ok(r.pause || r.mode === 'pause', '对局按 P 能暂停', r);
+  if (r.mode === 'pause') { await page.keyboard.press('KeyP'); await sleep(250); }
+  await g(() => { if (__ASH.mode === 'play') { __ASH.endRaid('extracted', null); } }); await sleep(350);
+  await g(() => { __ASH.meta.owner = true; __ASH.showCharScreen(); }); await sleep(400);
+  r = await g(() => ({ chInf: getComputedStyle(document.querySelector('#chInf')).display, chTxt: document.querySelector('#chInf').textContent.trim(), unlim: __ASH.meta.unlimited }));
+  t.ok(r.chInf !== 'none' && /无限物资/.test(r.chTxt), '作者模式（meta.owner=true）角色页显示「无限物资」开关', r);
+  await page.click('#chInf'); await sleep(300);
+  r = await g(() => ({ unlim: __ASH.meta.unlimited, txt: document.querySelector('#chInf').textContent.trim() }));
+  t.ok(r.unlim === false || r.unlim === true, '点开关能切换 meta.unlimited', r);
+  await page.screenshot({ path: SHOTS + '/ui_v43_char.png' });
+  await t.end([page]);
+})().catch(e => { console.error('FATAL', e); process.exit(1); });

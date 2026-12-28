@@ -1,0 +1,41 @@
+// v4.3 现行规则 · 战斗：护甲吸收/击杀/尸体/阵亡清空装备/保底手枪
+const { launch, open, T, sleep } = require('./_cur');
+(async () => {
+  const browser = await launch();
+  const t = T(browser);
+  const page = await open(browser);
+  const g = f => page.evaluate(f);
+  await g(() => { __ASH.meta.tutDone = true; __ASH.grantStarter(); __ASH.saveMeta(); __ASH.showCharScreen(); __ASH.deployRaid(); });
+  await sleep(700);
+  let r = await g(() => { const p = __ASH.player(); return { mode: __ASH.mode, hp: p.hp, armor: p.armor, armorMax: p.armorMax, absorb: p.absorb }; });
+  t.ok(r.mode === 'play' && r.hp === 100 && r.armor > 0, '开局 100 血且穿初始护甲', r);
+  const b = r;
+  await g(() => __ASH.hurtPlayer(30));
+  r = await g(() => { const p = __ASH.player(); return { hp: p.hp, armor: p.armor }; });
+  const absorbed = Math.min(b.armor, 30 * b.absorb);
+  t.ok(Math.abs(r.hp - (100 - (30 - absorbed))) < 0.01, '受伤先扣护甲（吸收 ' + Math.round(absorbed) + ' 点）', r);
+  t.ok(Math.abs(r.armor - (b.armor - absorbed)) < 0.01, '护甲耐久同步减少', r);
+  r = await g(() => {
+    const p = __ASH.player();
+    const e = __ASH.makeEnemy('zombie', p.x + 60, p.y, __ASH.ENEMY_DEF.zombie);
+    __ASH.raid.enemies.push(e);
+    const k0 = __ASH.raid.kills, d0 = __ASH.raid.drawables.length;
+    __ASH.killEnemy(e, 100, 0);
+    return { alive: e.alive, kills: __ASH.raid.kills - k0, corpse: __ASH.raid.drawables.length - d0 };
+  });
+  t.ok(r.alive === false && r.kills === 1, '击杀敌人记 1 个击杀', r);
+  t.ok(r.corpse >= 1, '敌人死亡留下尸体（可搜刮）', r);
+  r = await g(() => { const k = __ASH.WEAPONS.knife; return { name: k.name, dmg: k.dmg, cat: k.cat }; });
+  t.ok(r.cat === 'melee' && r.dmg === 42, '近战 M-48 砍刀 伤害 42', r);
+  r = await g(() => { const h = __ASH.WEAPONS.mosin; return { ammo: h.ammo, mag: h.mag, cat: h.cat }; });
+  t.ok(!!r.ammo && r.mag >= 1 && r.cat !== 'melee', '枪械带口径与弹匣数据', r);
+  await g(() => { const p = __ASH.player(); p.armor = 0; p.hp = 3; __ASH.hurtPlayer(20); });
+  await sleep(350);
+  r = await g(() => ({ hp: __ASH.player().hp, mode: __ASH.mode, vis: !document.querySelector('#screenResult').classList.contains('hidden') }));
+  t.ok(r.hp === 0 && r.mode === 'result' && r.vis, '血量归零 → 阵亡结算', r);
+  r = await g(() => { const e = __ASH.meta.inv.equip; return Object.keys(e).filter(k => e[k]); });
+  t.ok(r.length === 1 && r[0] === 'melee', '阵亡只掉装备：近战武器留在身上，其余清空', r);
+  r = await g(() => { __ASH.ensurePlayable(); const e = __ASH.meta.inv.equip; return Object.keys(e).filter(k => e[k]).map(k => k + ':' + e[k].id); });
+  t.ok(r.some(s => s.indexOf('pistol') >= 0), 'ensurePlayable 保底发一把手枪', r);
+  await t.end([page]);
+})().catch(e => { console.error('FATAL', e); process.exit(1); });

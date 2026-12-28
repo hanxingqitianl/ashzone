@@ -1,0 +1,40 @@
+// v4.3 现行规则 · 时间天气：?t=&w= 固定、7 种天气、确定性、血月只在夜里/沙暴只在白天、雷暴闪电计时、整点变天、本机时间
+const { launch, open, T, sleep, BASE } = require('./_cur');
+const pad = n => (n < 10 ? '0' : '') + n;
+(async () => {
+  const browser = await launch();
+  const t = T(browser);
+  const page = await open(browser, { url: BASE + '?t=12:00&w=clear' });
+  const g = f => page.evaluate(f);
+  let r = await g(() => ({ when: document.querySelector('#titleWhen').textContent.trim(), w: __ASH.TIME_OPT.w, tt: __ASH.TIME_OPT.t, id: __ASH.timeInfo().id, hm: __ASH.timeInfo().hm, raw: __ASH.weatherFor(12345) }));
+  t.ok(r.w === 'clear' && r.tt === 720, 'URL ?t=12:00&w=clear 被识别（12:00=720 分钟）', r);
+  t.ok(/灰域\s*12:00\s*·/.test(r.when) && r.hm === '12:00', '标题栏时间钉在 12:00', r.when);
+  t.ok(r.raw === 'clear' && r.id === 'clear', '?w=clear 时 weatherFor 固定返回晴', r.raw);
+  await g(() => { __ASH.meta.tutDone = true; __ASH.grantStarter(); __ASH.saveMeta(); __ASH.showCharScreen(); __ASH.deployRaid(); }); await sleep(800);
+  r = await g(() => { __ASH.applyRaidWeather('storm', true); const raid = __ASH.raid; return { wx: raid.wx ? raid.wx.id : null, lnext: raid.lightningNext, t: raid.lightningT }; });
+  t.ok(r.wx === 'storm' && r.lnext > 0, 'applyRaidWeather(storm) 把本局切成雷暴并排好下一次闪电', r);
+  r = await g(() => { __ASH.applyRaidWeather('clear', false); const a = __ASH.raid.wx.id; __ASH.applyRaidWeather('fog', false); const b = __ASH.raid.wx.id; return { a, b }; });
+  t.ok(r.a === 'clear' && r.b === 'fog', 'applyRaidWeather 能随时换天气', r);
+  r = await g(() => { const ti = __ASH.timeInfo(); return { abs: ti.abs, mins: ti.mins, hm: ti.hm, phase: ti.phase, dl: typeof ti.daylight, wname: ti.w.name }; });
+  t.ok(r.abs > 0 && r.mins >= 0 && r.mins < 1440 && /^\d{2}:\d{2}$/.test(r.hm), 'timeInfo() 返回 abs/mins/hm', r);
+  r = await g(() => { const ks = Object.keys(__ASH.WX); return { ks, n: ks.length }; });
+  t.ok(r.n === 7 && ['clear', 'overcast', 'rain', 'storm', 'fog', 'sandstorm', 'bloodmoon'].every(k => r.ks.includes(k)), '7 种天气：晴/阴/雨/雷暴/雾/沙暴/血月', r.ks);
+  r = await g(() => ({ clearVis: __ASH.WX.clear.vis, fogVis: __ASH.WX.fog.vis, stormSight: __ASH.WX.storm.sight, sandSight: __ASH.WX.sandstorm.sight, stormLight: __ASH.WX.storm.lightning, rainNoise: __ASH.WX.rain.noise, clearNoise: __ASH.WX.clear.noise }));
+  t.ok(r.clearVis > r.fogVis && r.stormSight < r.clearVis && r.sandSight < r.clearVis, '能见度倍率：雾/雷暴/沙暴都比晴天差', r);
+  t.ok(r.stormLight === true, '雷暴带 lightning 标记', r.stormLight);
+  t.ok(r.rainNoise > r.clearNoise, '雨天噪音倍率高于晴天（更吵）', { rain: r.rainNoise, clear: r.clearNoise });
+  // 第二个页面（不带 ?t=&w=）：自然天气分布 + 本机时间
+  const p2 = await open(browser);
+  const g2 = f => p2.evaluate(f);
+  r = await g2(() => { const a = __ASH.weatherFor(12345), b = __ASH.weatherFor(12345); return { a, b }; });
+  t.ok(typeof r.a === 'string' && r.a === r.b, 'weatherFor 对同一时刻是确定性的（返回天气 id 字符串）', r);
+  r = await g2(() => { const seen = {}; const bad = []; for (let d = 0; d < 200; d++) { for (let h = 0; h < 24; h++) { const abs = d * 1440 + h * 60 + 30; const id = __ASH.weatherFor(abs); seen[id] = (seen[id] || 0) + 1; const night = h >= 19 || h < 5; if (id === 'bloodmoon' && !night) bad.push('blood:' + h); if (id === 'sandstorm' && night) bad.push('sand:' + h); } } return { seen: Object.keys(seen).sort(), counts: seen, bad: bad.slice(0, 3) }; });
+  t.ok(r.bad.length === 0, '血月只在夜里（19:00–05:00）、沙暴只在白天', r.bad);
+  t.ok(['clear', 'overcast', 'rain', 'storm', 'fog', 'sandstorm', 'bloodmoon'].every(k => r.seen.includes(k)), '200 天内 7 种天气都能自然出现', r.counts);
+  r = await g2(() => ({ when: document.querySelector('#titleWhen').textContent.trim(), hm: __ASH.timeInfo().hm }));
+  const now = new Date(); const nowHM = pad(now.getHours()) + ':' + pad(now.getMinutes());
+  const nowHM2 = pad(now.getHours()) + ':' + pad(now.getMinutes() + 1);
+  t.ok(r.hm === nowHM || r.hm === nowHM2, '不带 ?t= 时用本机时间（现在 ' + nowHM + '）', r);
+  t.ok(/灰域\s*\d{2}:\d{2}\s*·\s*\S+/.test(r.when), '标题栏「灰域 hh:mm · 天气」格式正确', r.when);
+  await t.end([page, p2]);
+})().catch(e => { console.error('FATAL', e); process.exit(1); });

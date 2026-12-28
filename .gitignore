@@ -1,0 +1,6 @@
+﻿node_modules/
+*.log
+_suite*.txt
+_suite*.pid
+test/_probe*
+_cur_tmp/

@@ -1,0 +1,36 @@
+// v4.3 现行规则 · 角色/交易/任务三页：桌面与 844×390 下都能用、不溢出、返回路径正常
+const { launch, open, T, sleep } = require('./_cur');
+(async () => {
+  const browser = await launch();
+  const t = T(browser);
+  const page = await open(browser, { w: 1440, h: 810 });
+  const g = f => page.evaluate(f);
+  await g(() => { __ASH.meta.tutDone = true; __ASH.grantStarter(); __ASH.saveMeta(); __ASH.showCharScreen(); }); await sleep(400);
+  let r = await g(() => { const q = document.querySelector.bind(document); const vis = s => { const e = q(s); if (!e) return false; const b = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'none' && b.width > 0 && b.height > 0; }; return { char: vis('#screenChar'), tabs: [...q('#chTabs').children].map(e => e.textContent.trim()), dep: vis('#chDeploy'), trade: vis('#chTrade'), home: vis('#chHome'), sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+  t.ok(r.char && r.dep && r.trade && r.home, '角色页：出击/交易/主菜单按钮都在', r);
+  t.ok(r.tabs.length >= 2, '角色页有标签页（装备/其它）', r.tabs);
+  t.ok(r.sw <= r.iw + 1, '1440×810 角色页不溢出', { sw: r.sw, iw: r.iw });
+  await g(() => __ASH.showTradeScreen('prapor')); await sleep(400);
+  r = await g(() => { const q = document.querySelector.bind(document); const vis = s => { const e = q(s); if (!e) return false; const b = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'none' && b.width > 0 && b.height > 0; }; return { mode: __ASH.mode, buy: vis('#btnTabBuy'), sell: vis('#btnTabSell'), close: vis('#btnTradeClose'), stash: q('#tradeStash').children.length, list: q('#tradeList').children.length }; });
+  t.ok(r.mode === 'trade' && r.buy && r.sell && r.close, '交易页：买/卖/关闭按钮都在', r);
+  t.ok(r.stash >= 0 && r.list > 0, '交易页：商品列表与仓库面板都渲染了', r);
+  await g(() => __ASH.setTradeTab('sell')); await sleep(300);
+  r = await g(() => ({ tab: __ASH.tradeTab, list: document.querySelector('#tradeList').children.length }));
+  t.ok(r.tab === 'sell', '切到「出售」标签页', r);
+  await g(() => __ASH.showQuestScreen()); await sleep(400);
+  await g(() => { __ASH.showCharScreen(); __ASH.showQuestScreen(); }); await sleep(350);
+  r = await g(() => ({ mode: __ASH.mode, list: document.querySelector('#questList').children.length, money: document.querySelector('#questMoney').textContent.trim() }));
+  t.ok(r.mode === 'quests' && r.list >= 5, '任务页：按商人分组渲染', r);
+  await page.click('#btnQuestBack'); await sleep(400);
+  r = await g(() => ({ mode: __ASH.mode, vis: !document.querySelector('#screenChar').classList.contains('hidden') }));
+  t.ok(r.mode === 'char' && r.vis, '任务页「返回」→ 回角色页', r);
+  await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await sleep(400);
+  r = await g(() => { document.body.classList.add('touch'); __ASH.showCharScreen(); const q = document.querySelector.bind(document); return { sw: document.documentElement.scrollWidth, iw: innerWidth, dep: (() => { const b = q('#chDeploy').getBoundingClientRect(); return b.width > 0 && b.height > 0; })() }; }); await sleep(300);
+  t.ok(r.sw <= r.iw + 1, '844×390 角色页不横向溢出', { sw: r.sw, iw: r.iw });
+  t.ok(r.dep, '844×390 角色页「出击」按钮可见', r.dep);
+  r = await g(() => { __ASH.showTradeScreen('prapor'); return { sw: document.documentElement.scrollWidth, iw: innerWidth }; }); await sleep(300);
+  t.ok(r.sw <= r.iw + 1, '844×390 交易页不横向溢出', { sw: r.sw, iw: r.iw });
+  r = await g(() => { __ASH.showQuestScreen(); return { sw: document.documentElement.scrollWidth, iw: innerWidth, n: document.querySelector('#questList').children.length }; }); await sleep(300);
+  t.ok(r.sw <= r.iw + 1 && r.n >= 5, '844×390 任务页不横向溢出且有内容', r);
+  await t.end([page]);
+})().catch(e => { console.error('FATAL', e); process.exit(1); });
