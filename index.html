@@ -2160,6 +2160,14 @@ function sfx(kind){
     case 'dead': tone(300,60,.9,'sawtooth',.14); noiseBurst(.5,.08,200,.7); break;
     case 'alert': tone(700,500,.08,'square',.05); break;
     case 'thunder': noiseBurst(.7,.16,160,.5); tone(70,38,.7,'sawtooth',.12); break;
+    case 'swing': noiseBurst(.12,.06,760,2.4); tone(90,240,.13,'sine',.05); break;          // 近战挥砍：风声
+    case 'step': noiseBurst(.05,.03,240,.7); tone(70,45,.05,'sine',.03); break;              // 脚步
+    case 'eat': tone(320,220,.06,'triangle',.05); tone(260,180,.07,'triangle',.05,.12); break;
+    case 'drink': tone(520,700,.09,'sine',.05); tone(600,820,.1,'sine',.045,.1); break;
+    case 'buy': tone(880,880,.05,'triangle',.05); tone(1320,1320,.09,'triangle',.05,.05); break;
+    case 'body': noiseBurst(.09,.14,420,.8); tone(110,50,.09,'sine',.08); break;             // 子弹入肉
+    case 'whiz': noiseBurst(.04,.1,2600,3.2); break;                                        // 子弹擦过
+    case 'lowhp': tone(64,48,.14,'sine',.1); tone(58,40,.16,'sine',.08,.2); break;           // 低血量心跳
   }
 }
 
@@ -5403,7 +5411,7 @@ function fireWeapon(p, w){
 }
 function fireMelee(p, w){
   const def=w.def; w.cool=def.rate; w.swing=.16; p.swing=1; dirtyWeapon=true;
-  sfx('switch');
+  sfx('swing');
   let hit=0;
   for(const e of raid.enemies){
     if(!e.alive) continue;
@@ -5731,7 +5739,7 @@ function update(dt){
   const spd=(canSprint?106:74)*(p.food<=0||p.water<=0?0.82:1)*(raid.wx?raid.wx.speed:1);
   moveCircle(p, p.vx*spd*dt, p.vy*spd*dt);
   p.moving = ml>.1;
-  if(p.moving) p.walkT += dt*(canSprint?13:9);
+  { const _w0=Math.floor(p.walkT/3); if(p.moving) p.walkT += dt*(canSprint?13:9); if(p.moving && Math.floor(p.walkT/3)!==_w0) sfx('step'); }
   if(ml>.1) cancelSearch();
 
   if(aimActive){ p.aim=Math.atan2(stickR.y, stickR.x); }
